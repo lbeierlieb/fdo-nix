@@ -13,4 +13,6 @@ buildGoModule (finalAttrs: {
   };
 
   vendorHash = "sha256-tYmGnRFp1G8g1TUme/3vKbeOIr9vSzNjiFLPtKx5cxA=";
+
+  meta.mainProgram = "go-fdo-server";
 })
