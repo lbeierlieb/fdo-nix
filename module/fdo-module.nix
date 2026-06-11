@@ -31,20 +31,25 @@ in
   };
   config =
     let
+      go-fdo-server = pkgs.callPackage ./../packages/go-fdo-server.nix { };
+      go-fdo-server-exe = lib.getExe go-fdo-server;
       manufacturer-config = lib.mkIf cfg.manufacturer-server.enable {
-        environment.systemPackages = [
-          (pkgs.callPackage ./../packages/go-fdo-server.nix { })
-        ];
+        systemd.services.go-fdo-server-manufacturer = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig.ExecStart = ''${go-fdo-server-exe} manufacturing 0.0.0.0:8038 --db-dsn="file:/tmp/mf.db" --manufacturing-key ${cfg.manufacturer-server.manufacturer-key} --device-ca-cert ${cfg.manufacturer-server.device-ca-cert} --device-ca-key ${cfg.manufacturer-server.device-ca-key} --owner-cert ${cfg.manufacturer-server.owner-cert}'';
+        };
       };
       rendezvous-config = lib.mkIf cfg.rendezvous-server.enable {
-        environment.systemPackages = [
-          (pkgs.callPackage ./../packages/go-fdo-server.nix { })
-        ];
+        systemd.services.go-fdo-server-rendezvous = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig.ExecStart = ''${go-fdo-server-exe} rendezvous 0.0.0.0:8041 --db-dsn="file:/tmp/rv.db"'';
+        };
       };
       owner-config = lib.mkIf cfg.owner-server.enable {
-        environment.systemPackages = [
-          (pkgs.callPackage ./../packages/go-fdo-server.nix { })
-        ];
+        systemd.services.go-fdo-server-owner = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig.ExecStart = ''${go-fdo-server-exe} owner 0.0.0.0:8041 --db-dsn="file:/tmp/rv.db" --device-ca-cert ${cfg.owner-server.device-ca-cert} --owner-key ${cfg.owner-server.owner-key}'';
+        };
       };
       client-config = lib.mkIf cfg.client.enable {
         environment.systemPackages = [
