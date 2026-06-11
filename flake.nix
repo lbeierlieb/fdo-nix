@@ -23,6 +23,7 @@
           go-fdo-server = pkgs.callPackage ./packages/go-fdo-server.nix { };
           go-fdo-client = pkgs.callPackage ./packages/go-fdo-client.nix { };
         };
+        nixosModules.fdo = import ./module/fdo-module.nix;
       }
     );
 }
