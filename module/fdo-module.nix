@@ -12,12 +12,18 @@ in
   options.fdo = {
     manufacturer-server = {
       enable = lib.mkEnableOption "manufacturer-server";
+      manufacturer-key = lib.mkOption { };
+      device-ca-key = lib.mkOption { };
+      device-ca-cert = lib.mkOption { };
+      owner-cert = lib.mkOption { };
     };
     rendezvous-server = {
       enable = lib.mkEnableOption "rendezvous-server";
     };
     owner-server = {
       enable = lib.mkEnableOption "owner-server";
+      owner-key = lib.mkOption { };
+      device-ca-cert = lib.mkOption { };
     };
     client = {
       enable = lib.mkEnableOption "client";

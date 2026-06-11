@@ -1,4 +1,7 @@
 pkgs:
+let
+  keys = pkgs.callPackage ./example_keys.nix { };
+in
 pkgs.testers.runNixOSTest {
   name = "fdo-check";
   nodes = {
@@ -7,7 +10,13 @@ pkgs.testers.runNixOSTest {
         (import ./../module/fdo-module.nix)
       ];
 
-      fdo.manufacturer-server.enable = true;
+      fdo.manufacturer-server = {
+        enable = true;
+        manufacturer-key = keys.manufacturer.key;
+        device-ca-key = keys.device-ca.key;
+        device-ca-cert = keys.device-ca.cert;
+        owner-cert = keys.owner.cert;
+      };
     };
     rendezvous = {
       imports = [
@@ -21,7 +30,11 @@ pkgs.testers.runNixOSTest {
         (import ./../module/fdo-module.nix)
       ];
 
-      fdo.owner-server.enable = true;
+      fdo.owner-server = {
+        enable = true;
+        owner-key = keys.owner.key;
+        device-ca-cert = keys.device-ca.cert;
+      };
     };
     client = {
       imports = [
