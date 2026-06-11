@@ -1,6 +1,29 @@
 pkgs:
 let
   keys = pkgs.callPackage ./example_keys.nix { };
+  debug_ssh_access =
+    host_port:
+    {
+      config,
+      ...
+    }:
+    {
+      services.openssh = {
+        enable = true;
+        settings = {
+          PermitRootLogin = "yes";
+          PermitEmptyPasswords = "yes";
+        };
+      };
+      security.pam.services.sshd.allowNullPassword = true;
+      virtualisation.forwardPorts = [
+        {
+          from = "host";
+          host.port = host_port;
+          guest.port = 22;
+        }
+      ];
+    };
 in
 pkgs.testers.runNixOSTest {
   name = "fdo-check";
@@ -8,6 +31,7 @@ pkgs.testers.runNixOSTest {
     manufacturer = {
       imports = [
         (import ./../module/fdo-module.nix)
+        (debug_ssh_access 2000)
       ];
 
       fdo.manufacturer-server = {
@@ -21,6 +45,7 @@ pkgs.testers.runNixOSTest {
     rendezvous = {
       imports = [
         (import ./../module/fdo-module.nix)
+        (debug_ssh_access 2001)
       ];
 
       fdo.rendezvous-server.enable = true;
@@ -28,6 +53,7 @@ pkgs.testers.runNixOSTest {
     owner = {
       imports = [
         (import ./../module/fdo-module.nix)
+        (debug_ssh_access 2002)
       ];
 
       fdo.owner-server = {
@@ -39,6 +65,7 @@ pkgs.testers.runNixOSTest {
     client = {
       imports = [
         (import ./../module/fdo-module.nix)
+        (debug_ssh_access 2003)
       ];
 
       fdo.client.enable = true;

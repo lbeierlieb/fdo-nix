@@ -27,6 +27,14 @@
         checks = {
           fdo-check = import ./checks/fdo-check.nix pkgs;
         };
+        devShells.interactive-test-ssh = pkgs.mkShell {
+          shellHook = ''
+            alias ssh-manufacturer=ssh\ -p\ 2000\ root@localhost\ -o\ UserKnownHostsFile=/dev/null\ -o\ StrictHostKeyChecking=no
+            alias ssh-rendezvous=ssh\ -p\ 2001\ root@localhost\ -o\ UserKnownHostsFile=/dev/null\ -o\ StrictHostKeyChecking=no
+            alias ssh-owner=ssh\ -p\ 2002\ root@localhost\ -o\ UserKnownHostsFile=/dev/null\ -o\ StrictHostKeyChecking=no
+            alias ssh-client=ssh\ -p\ 2003\ root@localhost\ -o\ UserKnownHostsFile=/dev/null\ -o\ StrictHostKeyChecking=no
+          '';
+        };
       }
     );
 }
