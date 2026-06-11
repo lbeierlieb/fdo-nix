@@ -24,6 +24,9 @@
           go-fdo-client = pkgs.callPackage ./packages/go-fdo-client.nix { };
         };
         nixosModules.fdo = import ./module/fdo-module.nix;
+        checks = {
+          fdo-check = import ./checks/fdo-check.nix pkgs;
+        };
       }
     );
 }
