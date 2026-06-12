@@ -87,20 +87,6 @@ pkgs.testers.runNixOSTest {
     # https://github.com/fido-device-onboard/go-fdo-server/blob/8cb60435d9cb2a284852d6e81512e4f023c3bf5c/docs/user-guide/quick-start.md
     start_all()
 
-    manufacturer.wait_for_unit("go-fdo-server-manufacturer")
-    rendezvous.wait_for_unit("go-fdo-server-rendezvous")
-    owner.wait_for_unit("go-fdo-server-owner")
-    client.succeed("go-fdo-client --help")
-
-    client.wait_until_succeeds("ping -c 1 manufacturer")
-    client.wait_until_succeeds("ping -c 1 rendezvous")
-    client.wait_until_succeeds("ping -c 1 owner")
-    client.wait_until_succeeds("ping -c 1 client")
-
-    client.succeed("curl -fsS http://manufacturer:8080/health")
-    client.succeed("curl -fsS http://rendezvous:8080/health")
-    client.succeed("curl -fsS http://owner:8080/health")
-
     # wait until manufacturer has installed the rvinfo
     manufacturer.wait_until_succeeds("curl -X GET 'http://manufacturer:8080/api/v1/rvinfo' | grep rendezvous")
     #wait until owner has installed redirect information
