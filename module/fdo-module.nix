@@ -40,12 +40,20 @@ in
     };
     client = {
       enable = lib.mkEnableOption "client";
+      credential-path = lib.mkOption { };
+      manufacturer-server = {
+        dns = lib.mkOption { };
+        port = lib.mkOption { };
+        protocol = lib.mkOption { };
+      };
     };
   };
   config =
     let
       go-fdo-server = pkgs.callPackage ./../packages/go-fdo-server.nix { };
       go-fdo-server-exe = lib.getExe go-fdo-server;
+      go-fdo-client = pkgs.callPackage ./../packages/go-fdo-client.nix { };
+      go-fdo-client-exe = lib.getExe go-fdo-client;
       mkScript = script: lib.getExe (pkgs.writeShellScriptBin "name" script);
       manufacturer-config = lib.mkIf cfg.manufacturer-server.enable {
         systemd.services = {
@@ -143,6 +151,22 @@ in
         environment.systemPackages = [
           (pkgs.callPackage ./../packages/go-fdo-client.nix { })
         ];
+        systemd.services.go-fdo-client = {
+          wantedBy = [ "multi-user.target" ];
+          after = [ "network.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = mkScript ''
+              if [ -f ${cfg.client.credential-path} ]; then
+                # credential exists, try onboarding (no-op if already onboarded)
+                ${go-fdo-client-exe} onboard --key ec256 --kex ECDH256 --debug --blob ${cfg.client.credential-path}
+              else
+                # initialization boot at manufacturer
+                ${go-fdo-client-exe} device-init '${cfg.client.manufacturer-server.protocol}://${cfg.client.manufacturer-server.dns}:${builtins.toString cfg.client.manufacturer-server.port}' --device-info gotest --key ec256 --debug --blob ${cfg.client.credential-path}
+              fi
+            '';
+          };
+        };
       };
     in
     lib.mkMerge [

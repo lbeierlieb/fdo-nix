@@ -80,16 +80,26 @@ pkgs.testers.runNixOSTest {
         (debug_ssh_access 2003)
       ];
 
-      fdo.client.enable = true;
+      fdo.client = {
+        enable = true;
+        credential-path = "/var/cred.bin";
+        manufacturer-server = {
+          dns = "manufacturer";
+          port = 8080;
+          protocol = "http";
+        };
+      };
     };
   };
   testScript = ''
-    # https://github.com/fido-device-onboard/go-fdo-server/blob/8cb60435d9cb2a284852d6e81512e4f023c3bf5c/docs/user-guide/quick-start.md
-    start_all()
+    # Start server infrastructure
+    manufacturer.start()
+    owner.start()
+    rendezvous.start()
 
     # wait until manufacturer has installed the rvinfo
     manufacturer.wait_until_succeeds("curl -X GET 'http://manufacturer:8080/api/v1/rvinfo' | grep rendezvous")
-    #wait until owner has installed redirect information
+    # wait until owner has installed redirect information
     owner.wait_until_succeeds("curl -f -X GET 'http://owner:8080/api/v1/owner/redirect'")
     # wait until rendezvous server has installed the device ca cert
     rendezvous.wait_until_succeeds("curl -X GET 'http://rendezvous:8080/api/v1/device-ca' | grep CERTIFICATE")
@@ -97,14 +107,23 @@ pkgs.testers.runNixOSTest {
 
     # Device flow
 
-    # create device identity (and OV at the manufacturer server)
-    client.succeed("go-fdo-client device-init 'http://manufacturer:8080' --device-info gotest --key ec256 --debug --blob /tmp/cred.bin")
-    guid = client.succeed("go-fdo-client print --blob /tmp/cred.bin | grep -oE '[0-9a-fA-F]{32}' | head -n1").strip()
-    # extract OV
+    # boot device at the manufacturer--creates device identity (and OV at the manufacturer server)
+    client.start()
+    # confirm by seeing the credential file
+    client.wait_until_succeeds("test -f /var/cred.bin")
+    # extract GUID; needed to retrieve OV later
+    guid = client.succeed("go-fdo-client print --blob /var/cred.bin | grep -oE '[0-9a-fA-F]{32}' | head -n1").strip()
+    # turn off client (and ship to customer)
+    client.shutdown()
+
+    # extract OV from manufacturer server
     manufacturer.succeed(f"curl -f -v 'http://manufacturer:8080/api/v1/vouchers/{guid}' > /tmp/ownervoucher")
-    # upload OV to owner (triggers TO0)
+    # and send OV to owner (also triggers TO0)
     manufacturer.succeed("curl -f -X POST 'http://owner:8080/api/v1/owner/vouchers' --data-binary @/tmp/ownervoucher")
-    # onboard
-    client.wait_until_succeeds("go-fdo-client onboard --key ec256 --kex ECDH256 --debug --blob /tmp/cred.bin")
+
+    # boot device at the customer. Performs TO1 and TO2
+    client.start()
+    # check in log that onboarding succeeded
+    client.wait_until_succeeds("journalctl -u go-fdo-client.service | grep 'FIDO Device Onboard Complete'")
   '';
 }
