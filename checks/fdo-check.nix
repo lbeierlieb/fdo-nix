@@ -92,9 +92,9 @@ pkgs.testers.runNixOSTest {
     # Preparations
 
     # tell manufacturer where RV is, so it can tell devices during initialization
-    manufacturer.succeed("curl -f -X POST 'http://manufacturer:8038/api/v1/rvinfo' -H 'Content-Type: text/plain' -d '[{\"dns\":\"rendezvous\",\"device_port\":\"8041\",\"owner_port\":\"8041\",\"protocol\":\"http\",\"ip\":\"192.168.1.4\"}]'")
+    manufacturer.succeed("curl -f -X POST 'http://manufacturer:8038/api/v1/rvinfo' -H 'Content-Type: text/plain' -d '[{\"dns\":\"rendezvous\",\"device_port\":\"8041\",\"owner_port\":\"8041\",\"protocol\":\"http\"}]'")
     # tell owner server what owner address it should use in RV blobs
-    owner.succeed("curl -f -X POST 'http://owner:8043/api/v1/owner/redirect' -H 'Content-Type: text/plain' -d '[{\"dns\":\"owner\",\"port\":\"8043\",\"protocol\":\"http\",\"ip\":\"192.168.1.3\"}]'")
+    owner.succeed("curl -f -X POST 'http://owner:8043/api/v1/owner/redirect' -H 'Content-Type: text/plain' -d '[{\"dns\":\"owner\",\"port\":\"8043\",\"protocol\":\"http\"}]'")
     # tell device CA to rendezvous server (otherwise TO0 fails; not documented in the quick-start guide)
     rendezvous.succeed("curl -f -X POST --header 'ContentType: application/x-pem-file' --data-binary @${keys.device-ca.cert} rendezvous:8041/api/v1/device-ca")
 
