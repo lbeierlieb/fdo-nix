@@ -38,18 +38,21 @@ in
           wantedBy = [ "multi-user.target" ];
           serviceConfig.ExecStart = ''${go-fdo-server-exe} manufacturing 0.0.0.0:8038 --db-dsn="file:/tmp/mf.db" --manufacturing-key ${cfg.manufacturer-server.manufacturer-key} --device-ca-cert ${cfg.manufacturer-server.device-ca-cert} --device-ca-key ${cfg.manufacturer-server.device-ca-key} --owner-cert ${cfg.manufacturer-server.owner-cert}'';
         };
+        networking.firewall.allowedTCPPorts = [ 8038 ];
       };
       rendezvous-config = lib.mkIf cfg.rendezvous-server.enable {
         systemd.services.go-fdo-server-rendezvous = {
           wantedBy = [ "multi-user.target" ];
           serviceConfig.ExecStart = ''${go-fdo-server-exe} rendezvous 0.0.0.0:8041 --db-dsn="file:/tmp/rv.db"'';
         };
+        networking.firewall.allowedTCPPorts = [ 8041 ];
       };
       owner-config = lib.mkIf cfg.owner-server.enable {
         systemd.services.go-fdo-server-owner = {
           wantedBy = [ "multi-user.target" ];
           serviceConfig.ExecStart = ''${go-fdo-server-exe} owner 0.0.0.0:8043 --db-dsn="file:/tmp/rv.db" --device-ca-cert ${cfg.owner-server.device-ca-cert} --owner-key ${cfg.owner-server.owner-key}'';
         };
+        networking.firewall.allowedTCPPorts = [ 8043 ];
       };
       client-config = lib.mkIf cfg.client.enable {
         environment.systemPackages = [
