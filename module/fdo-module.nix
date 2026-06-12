@@ -30,6 +30,11 @@ in
       enable = lib.mkEnableOption "owner-server";
       owner-key = lib.mkOption { };
       device-ca-cert = lib.mkOption { };
+      redirect-info = {
+        dns = lib.mkOption { };
+        port = lib.mkOption { };
+        protocol = lib.mkOption { };
+      };
     };
     client = {
       enable = lib.mkEnableOption "client";
@@ -102,14 +107,33 @@ in
         networking.firewall.allowedTCPPorts = [ 8041 ];
       };
       owner-config = lib.mkIf cfg.owner-server.enable {
-        systemd.services.go-fdo-server-owner = {
-          wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = mkScript ''
-            ${go-fdo-server-exe} owner 0.0.0.0:8043 \
-              --db-dsn="file:/tmp/rv.db" \
-              --device-ca-cert ${cfg.owner-server.device-ca-cert} \
-              --owner-key ${cfg.owner-server.owner-key}
-          '';
+        systemd.services = {
+          go-fdo-server-owner = {
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig.ExecStart = mkScript ''
+              ${go-fdo-server-exe} owner 0.0.0.0:8043 \
+                --db-dsn="file:/tmp/rv.db" \
+                --device-ca-cert ${cfg.owner-server.device-ca-cert} \
+                --owner-key ${cfg.owner-server.owner-key}
+            '';
+          };
+          go-fdo-server-owner-after-start-config = {
+            wantedBy = [ "go-fdo-server-owner.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = mkScript ''
+                until ${lib.getExe pkgs.curl} -fsS http://localhost:8043/health; do
+                  ${pkgs.coreutils}/bin/sleep 1
+                done
+
+                ${lib.getExe pkgs.curl} \
+                  -X POST \
+                  'http://localhost:8043/api/v1/owner/redirect' \
+                  -H 'Content-Type: text/plain' \
+                  -d '[{"dns":"${cfg.owner-server.redirect-info.dns}","port":"${builtins.toString cfg.owner-server.redirect-info.port}","protocol":"${cfg.owner-server.redirect-info.protocol}"}]'
+              '';
+            };
+          };
         };
         networking.firewall.allowedTCPPorts = [ 8043 ];
       };

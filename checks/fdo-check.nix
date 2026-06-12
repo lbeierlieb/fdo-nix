@@ -68,6 +68,11 @@ pkgs.testers.runNixOSTest {
         enable = true;
         owner-key = keys.owner.key;
         device-ca-cert = keys.device-ca.cert;
+        redirect-info = {
+          dns = "owner";
+          port = 8043;
+          protocol = "http";
+        };
       };
     };
     client = {
@@ -99,13 +104,11 @@ pkgs.testers.runNixOSTest {
 
     # wait until manufacturer has installed the rvinfo
     manufacturer.wait_until_succeeds("curl -X GET 'http://manufacturer:8038/api/v1/rvinfo' | grep rendezvous")
+    #wait until owner has installed redirect information
+    owner.wait_until_succeeds("curl -f -X GET 'http://owner:8043/api/v1/owner/redirect'")
     # wait until rendezvous server has installed the device ca cert
     rendezvous.wait_until_succeeds("curl -X GET 'http://rendezvous:8041/api/v1/device-ca' | grep CERTIFICATE")
 
-    # Preparations
-
-    # tell owner server what owner address it should use in RV blobs
-    owner.succeed("curl -f -X POST 'http://owner:8043/api/v1/owner/redirect' -H 'Content-Type: text/plain' -d '[{\"dns\":\"owner\",\"port\":\"8043\",\"protocol\":\"http\"}]'")
 
     # Device flow
 
