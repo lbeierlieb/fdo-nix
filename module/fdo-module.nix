@@ -37,6 +37,7 @@ in
         dns = lib.mkOption { };
         protocol = lib.mkOption { };
       };
+      onboard-payload = lib.mkOption { }; # gets copied to /var/onboard-payload
     };
     client = {
       enable = lib.mkEnableOption "client";
@@ -120,12 +121,31 @@ in
         systemd.services = {
           go-fdo-server-owner = {
             wantedBy = [ "multi-user.target" ];
-            serviceConfig.ExecStart = mkScript ''
-              ${go-fdo-server-exe} owner 0.0.0.0:${builtins.toString cfg.owner-server.port} \
-                --db-dsn="file:/tmp/rv.db" \
-                --device-ca-cert ${cfg.owner-server.device-ca-cert} \
-                --owner-key ${cfg.owner-server.owner-key}
-            '';
+            serviceConfig.ExecStart =
+              let
+                fsim-config = pkgs.writeTextFile {
+                  name = "owner-config.yaml";
+                  text = ''
+                    owner:
+                      service_info:
+                        fsims:
+                          - fsim: "fdo.download"
+                            params:
+                              dir: "/"
+                              files:
+                                - src: "${cfg.owner-server.onboard-payload}"
+                                  dst: "/var/onboard-payload" 
+                  '';
+                };
+              in
+              mkScript ''
+                ${go-fdo-server-exe} owner 0.0.0.0:${builtins.toString cfg.owner-server.port} \
+                  --log-level=debug \
+                  --db-dsn="file:/tmp/rv.db" \
+                  --device-ca-cert ${cfg.owner-server.device-ca-cert} \
+                  --owner-key ${cfg.owner-server.owner-key} \
+                  --config ${fsim-config}
+              '';
           };
           go-fdo-server-owner-after-start-config = {
             wantedBy = [ "go-fdo-server-owner.service" ];

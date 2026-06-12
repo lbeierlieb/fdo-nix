@@ -72,6 +72,10 @@ pkgs.testers.runNixOSTest {
           dns = "owner";
           protocol = "http";
         };
+        onboard-payload = pkgs.writeTextFile {
+          name = "onboard-payload";
+          text = "address of cloud management service";
+        };
       };
     };
     client = {
@@ -123,7 +127,8 @@ pkgs.testers.runNixOSTest {
 
     # boot device at the customer. Performs TO1 and TO2
     client.start()
-    # check in log that onboarding succeeded
+    # check that onboarding succeeded
     client.wait_until_succeeds("journalctl -u go-fdo-client.service | grep 'FIDO Device Onboard Complete'")
+    client.succeed("grep 'address of cloud management service' /var/onboard-payload")
   '';
 }
