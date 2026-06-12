@@ -48,7 +48,7 @@ in
       owner-config = lib.mkIf cfg.owner-server.enable {
         systemd.services.go-fdo-server-owner = {
           wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = ''${go-fdo-server-exe} owner 0.0.0.0:8041 --db-dsn="file:/tmp/rv.db" --device-ca-cert ${cfg.owner-server.device-ca-cert} --owner-key ${cfg.owner-server.owner-key}'';
+          serviceConfig.ExecStart = ''${go-fdo-server-exe} owner 0.0.0.0:8043 --db-dsn="file:/tmp/rv.db" --device-ca-cert ${cfg.owner-server.device-ca-cert} --owner-key ${cfg.owner-server.owner-key}'';
         };
       };
       client-config = lib.mkIf cfg.client.enable {
