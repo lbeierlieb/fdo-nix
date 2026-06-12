@@ -12,6 +12,7 @@ in
   options.fdo = {
     manufacturer-server = {
       enable = lib.mkEnableOption "manufacturer-server";
+      port = lib.mkOption { default = 8080; };
       manufacturer-key = lib.mkOption { };
       device-ca-key = lib.mkOption { };
       device-ca-cert = lib.mkOption { };
@@ -24,15 +25,16 @@ in
     };
     rendezvous-server = {
       enable = lib.mkEnableOption "rendezvous-server";
+      port = lib.mkOption { default = 8080; };
       device-ca-cert = lib.mkOption { };
     };
     owner-server = {
       enable = lib.mkEnableOption "owner-server";
+      port = lib.mkOption { default = 8080; };
       owner-key = lib.mkOption { };
       device-ca-cert = lib.mkOption { };
       redirect-info = {
         dns = lib.mkOption { };
-        port = lib.mkOption { };
         protocol = lib.mkOption { };
       };
     };
@@ -51,7 +53,7 @@ in
             wantedBy = [ "multi-user.target" ];
             serviceConfig.ExecStart = mkScript ''
               ${go-fdo-server-exe} \
-                manufacturing 0.0.0.0:8038 \
+                manufacturing 0.0.0.0:${builtins.toString cfg.manufacturer-server.port} \
                 --db-dsn="file:/tmp/mf.db" \
                 --manufacturing-key ${cfg.manufacturer-server.manufacturer-key} \
                 --device-ca-cert ${cfg.manufacturer-server.device-ca-cert} \
@@ -64,25 +66,25 @@ in
             serviceConfig = {
               Type = "oneshot";
               ExecStart = mkScript ''
-                until ${lib.getExe pkgs.curl} -fsS http://localhost:8038/health; do
+                until ${lib.getExe pkgs.curl} -fsS http://localhost:${builtins.toString cfg.manufacturer-server.port}/health; do
                   ${pkgs.coreutils}/bin/sleep 1
                 done
                 ${lib.getExe pkgs.curl} \
-                  -X POST 'http://localhost:8038/api/v1/rvinfo' \
+                  -X POST 'http://localhost:${builtins.toString cfg.manufacturer-server.port}/api/v1/rvinfo' \
                   -H 'Content-Type: text/plain' \
                   -d '[{"dns":"${cfg.manufacturer-server.rendezvous-server.dns}","device_port":"${builtins.toString cfg.manufacturer-server.rendezvous-server.port}","owner_port":"${builtins.toString cfg.manufacturer-server.rendezvous-server.port}","protocol":"${cfg.manufacturer-server.rendezvous-server.protocol}"}]'
               '';
             };
           };
         };
-        networking.firewall.allowedTCPPorts = [ 8038 ];
+        networking.firewall.allowedTCPPorts = [ cfg.manufacturer-server.port ];
       };
       rendezvous-config = lib.mkIf cfg.rendezvous-server.enable {
         systemd.services = {
           go-fdo-server-rendezvous = {
             wantedBy = [ "multi-user.target" ];
             serviceConfig.ExecStart = mkScript ''
-              ${go-fdo-server-exe} rendezvous 0.0.0.0:8041 \
+              ${go-fdo-server-exe} rendezvous 0.0.0.0:${builtins.toString cfg.rendezvous-server.port} \
                 --db-dsn="file:/tmp/rv.db"
             '';
           };
@@ -91,7 +93,7 @@ in
             serviceConfig = {
               Type = "oneshot";
               ExecStart = mkScript ''
-                until ${lib.getExe pkgs.curl} -fsS http://localhost:8041/health; do
+                until ${lib.getExe pkgs.curl} -fsS http://localhost:${builtins.toString cfg.rendezvous-server.port}/health; do
                   ${pkgs.coreutils}/bin/sleep 1
                 done
 
@@ -99,19 +101,19 @@ in
                   -X POST \
                   --header 'ContentType: application/x-pem-file' \
                   --data-binary @${cfg.rendezvous-server.device-ca-cert} \
-                  localhost:8041/api/v1/device-ca
+                  localhost:${builtins.toString cfg.rendezvous-server.port}/api/v1/device-ca
               '';
             };
           };
         };
-        networking.firewall.allowedTCPPorts = [ 8041 ];
+        networking.firewall.allowedTCPPorts = [ cfg.rendezvous-server.port ];
       };
       owner-config = lib.mkIf cfg.owner-server.enable {
         systemd.services = {
           go-fdo-server-owner = {
             wantedBy = [ "multi-user.target" ];
             serviceConfig.ExecStart = mkScript ''
-              ${go-fdo-server-exe} owner 0.0.0.0:8043 \
+              ${go-fdo-server-exe} owner 0.0.0.0:${builtins.toString cfg.owner-server.port} \
                 --db-dsn="file:/tmp/rv.db" \
                 --device-ca-cert ${cfg.owner-server.device-ca-cert} \
                 --owner-key ${cfg.owner-server.owner-key}
@@ -122,20 +124,20 @@ in
             serviceConfig = {
               Type = "oneshot";
               ExecStart = mkScript ''
-                until ${lib.getExe pkgs.curl} -fsS http://localhost:8043/health; do
+                until ${lib.getExe pkgs.curl} -fsS http://localhost:${builtins.toString cfg.owner-server.port}/health; do
                   ${pkgs.coreutils}/bin/sleep 1
                 done
 
                 ${lib.getExe pkgs.curl} \
                   -X POST \
-                  'http://localhost:8043/api/v1/owner/redirect' \
+                  'http://localhost:${builtins.toString cfg.owner-server.port}/api/v1/owner/redirect' \
                   -H 'Content-Type: text/plain' \
-                  -d '[{"dns":"${cfg.owner-server.redirect-info.dns}","port":"${builtins.toString cfg.owner-server.redirect-info.port}","protocol":"${cfg.owner-server.redirect-info.protocol}"}]'
+                  -d '[{"dns":"${cfg.owner-server.redirect-info.dns}","port":"${builtins.toString cfg.owner-server.port}","protocol":"${cfg.owner-server.redirect-info.protocol}"}]'
               '';
             };
           };
         };
-        networking.firewall.allowedTCPPorts = [ 8043 ];
+        networking.firewall.allowedTCPPorts = [ cfg.owner-server.port ];
       };
       client-config = lib.mkIf cfg.client.enable {
         environment.systemPackages = [

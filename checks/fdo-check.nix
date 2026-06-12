@@ -42,7 +42,7 @@ pkgs.testers.runNixOSTest {
         owner-cert = keys.owner.cert;
         rendezvous-server = {
           dns = "rendezvous";
-          port = 8041;
+          port = 8080;
           protocol = "http";
         };
       };
@@ -70,7 +70,6 @@ pkgs.testers.runNixOSTest {
         device-ca-cert = keys.device-ca.cert;
         redirect-info = {
           dns = "owner";
-          port = 8043;
           protocol = "http";
         };
       };
@@ -98,27 +97,27 @@ pkgs.testers.runNixOSTest {
     client.wait_until_succeeds("ping -c 1 owner")
     client.wait_until_succeeds("ping -c 1 client")
 
-    client.succeed("curl -fsS http://manufacturer:8038/health")
-    client.succeed("curl -fsS http://rendezvous:8041/health")
-    client.succeed("curl -fsS http://owner:8043/health")
+    client.succeed("curl -fsS http://manufacturer:8080/health")
+    client.succeed("curl -fsS http://rendezvous:8080/health")
+    client.succeed("curl -fsS http://owner:8080/health")
 
     # wait until manufacturer has installed the rvinfo
-    manufacturer.wait_until_succeeds("curl -X GET 'http://manufacturer:8038/api/v1/rvinfo' | grep rendezvous")
+    manufacturer.wait_until_succeeds("curl -X GET 'http://manufacturer:8080/api/v1/rvinfo' | grep rendezvous")
     #wait until owner has installed redirect information
-    owner.wait_until_succeeds("curl -f -X GET 'http://owner:8043/api/v1/owner/redirect'")
+    owner.wait_until_succeeds("curl -f -X GET 'http://owner:8080/api/v1/owner/redirect'")
     # wait until rendezvous server has installed the device ca cert
-    rendezvous.wait_until_succeeds("curl -X GET 'http://rendezvous:8041/api/v1/device-ca' | grep CERTIFICATE")
+    rendezvous.wait_until_succeeds("curl -X GET 'http://rendezvous:8080/api/v1/device-ca' | grep CERTIFICATE")
 
 
     # Device flow
 
     # create device identity (and OV at the manufacturer server)
-    client.succeed("go-fdo-client device-init 'http://manufacturer:8038' --device-info gotest --key ec256 --debug --blob /tmp/cred.bin")
+    client.succeed("go-fdo-client device-init 'http://manufacturer:8080' --device-info gotest --key ec256 --debug --blob /tmp/cred.bin")
     guid = client.succeed("go-fdo-client print --blob /tmp/cred.bin | grep -oE '[0-9a-fA-F]{32}' | head -n1").strip()
     # extract OV
-    manufacturer.succeed(f"curl -f -v 'http://manufacturer:8038/api/v1/vouchers/{guid}' > /tmp/ownervoucher")
+    manufacturer.succeed(f"curl -f -v 'http://manufacturer:8080/api/v1/vouchers/{guid}' > /tmp/ownervoucher")
     # upload OV to owner (triggers TO0)
-    manufacturer.succeed("curl -f -X POST 'http://owner:8043/api/v1/owner/vouchers' --data-binary @/tmp/ownervoucher")
+    manufacturer.succeed("curl -f -X POST 'http://owner:8080/api/v1/owner/vouchers' --data-binary @/tmp/ownervoucher")
     # onboard
     client.wait_until_succeeds("go-fdo-client onboard --key ec256 --kex ECDH256 --debug --blob /tmp/cred.bin")
   '';
