@@ -53,7 +53,10 @@ pkgs.testers.runNixOSTest {
         (debug_ssh_access 2001)
       ];
 
-      fdo.rendezvous-server.enable = true;
+      fdo.rendezvous-server = {
+        enable = true;
+        device-ca-cert = keys.device-ca.cert;
+      };
     };
     owner = {
       imports = [
@@ -96,13 +99,13 @@ pkgs.testers.runNixOSTest {
 
     # wait until manufacturer has installed the rvinfo
     manufacturer.wait_until_succeeds("curl -X GET 'http://manufacturer:8038/api/v1/rvinfo' | grep rendezvous")
+    # wait until rendezvous server has installed the device ca cert
+    rendezvous.wait_until_succeeds("curl -X GET 'http://rendezvous:8041/api/v1/device-ca' | grep CERTIFICATE")
 
     # Preparations
 
     # tell owner server what owner address it should use in RV blobs
     owner.succeed("curl -f -X POST 'http://owner:8043/api/v1/owner/redirect' -H 'Content-Type: text/plain' -d '[{\"dns\":\"owner\",\"port\":\"8043\",\"protocol\":\"http\"}]'")
-    # tell device CA to rendezvous server (otherwise TO0 fails; not documented in the quick-start guide)
-    rendezvous.succeed("curl -f -X POST --header 'ContentType: application/x-pem-file' --data-binary @${keys.device-ca.cert} rendezvous:8041/api/v1/device-ca")
 
     # Device flow
 

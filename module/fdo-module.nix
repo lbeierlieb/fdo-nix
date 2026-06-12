@@ -24,6 +24,7 @@ in
     };
     rendezvous-server = {
       enable = lib.mkEnableOption "rendezvous-server";
+      device-ca-cert = lib.mkOption { };
     };
     owner-server = {
       enable = lib.mkEnableOption "owner-server";
@@ -72,12 +73,31 @@ in
         networking.firewall.allowedTCPPorts = [ 8038 ];
       };
       rendezvous-config = lib.mkIf cfg.rendezvous-server.enable {
-        systemd.services.go-fdo-server-rendezvous = {
-          wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = mkScript ''
-            ${go-fdo-server-exe} rendezvous 0.0.0.0:8041 \
-              --db-dsn="file:/tmp/rv.db"
-          '';
+        systemd.services = {
+          go-fdo-server-rendezvous = {
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig.ExecStart = mkScript ''
+              ${go-fdo-server-exe} rendezvous 0.0.0.0:8041 \
+                --db-dsn="file:/tmp/rv.db"
+            '';
+          };
+          go-fdo-server-rendezvous-after-start-config = {
+            wantedBy = [ "go-fdo-server-rendezvous.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = mkScript ''
+                until ${lib.getExe pkgs.curl} -fsS http://localhost:8041/health; do
+                  ${pkgs.coreutils}/bin/sleep 1
+                done
+
+                ${lib.getExe pkgs.curl} \
+                  -X POST \
+                  --header 'ContentType: application/x-pem-file' \
+                  --data-binary @${cfg.rendezvous-server.device-ca-cert} \
+                  localhost:8041/api/v1/device-ca
+              '';
+            };
+          };
         };
         networking.firewall.allowedTCPPorts = [ 8041 ];
       };
