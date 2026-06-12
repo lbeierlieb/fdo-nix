@@ -40,6 +40,11 @@ pkgs.testers.runNixOSTest {
         device-ca-key = keys.device-ca.key;
         device-ca-cert = keys.device-ca.cert;
         owner-cert = keys.owner.cert;
+        rendezvous-server = {
+          dns = "rendezvous";
+          port = 8041;
+          protocol = "http";
+        };
       };
     };
     rendezvous = {
@@ -89,10 +94,11 @@ pkgs.testers.runNixOSTest {
     client.succeed("curl -fsS http://rendezvous:8041/health")
     client.succeed("curl -fsS http://owner:8043/health")
 
+    # wait until manufacturer has installed the rvinfo
+    manufacturer.wait_until_succeeds("curl -X GET 'http://manufacturer:8038/api/v1/rvinfo' | grep rendezvous")
+
     # Preparations
 
-    # tell manufacturer where RV is, so it can tell devices during initialization
-    manufacturer.succeed("curl -f -X POST 'http://manufacturer:8038/api/v1/rvinfo' -H 'Content-Type: text/plain' -d '[{\"dns\":\"rendezvous\",\"device_port\":\"8041\",\"owner_port\":\"8041\",\"protocol\":\"http\"}]'")
     # tell owner server what owner address it should use in RV blobs
     owner.succeed("curl -f -X POST 'http://owner:8043/api/v1/owner/redirect' -H 'Content-Type: text/plain' -d '[{\"dns\":\"owner\",\"port\":\"8043\",\"protocol\":\"http\"}]'")
     # tell device CA to rendezvous server (otherwise TO0 fails; not documented in the quick-start guide)

@@ -16,6 +16,11 @@ in
       device-ca-key = lib.mkOption { };
       device-ca-cert = lib.mkOption { };
       owner-cert = lib.mkOption { };
+      rendezvous-server = {
+        dns = lib.mkOption { };
+        port = lib.mkOption { };
+        protocol = lib.mkOption { }; # http https
+      };
     };
     rendezvous-server = {
       enable = lib.mkEnableOption "rendezvous-server";
@@ -33,10 +38,25 @@ in
     let
       go-fdo-server = pkgs.callPackage ./../packages/go-fdo-server.nix { };
       go-fdo-server-exe = lib.getExe go-fdo-server;
+      mkScript = script: lib.getExe (pkgs.writeShellScriptBin "name" script);
       manufacturer-config = lib.mkIf cfg.manufacturer-server.enable {
-        systemd.services.go-fdo-server-manufacturer = {
-          wantedBy = [ "multi-user.target" ];
-          serviceConfig.ExecStart = ''${go-fdo-server-exe} manufacturing 0.0.0.0:8038 --db-dsn="file:/tmp/mf.db" --manufacturing-key ${cfg.manufacturer-server.manufacturer-key} --device-ca-cert ${cfg.manufacturer-server.device-ca-cert} --device-ca-key ${cfg.manufacturer-server.device-ca-key} --owner-cert ${cfg.manufacturer-server.owner-cert}'';
+        systemd.services = {
+          go-fdo-server-manufacturer = {
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig.ExecStart = ''${go-fdo-server-exe} manufacturing 0.0.0.0:8038 --db-dsn="file:/tmp/mf.db" --manufacturing-key ${cfg.manufacturer-server.manufacturer-key} --device-ca-cert ${cfg.manufacturer-server.device-ca-cert} --device-ca-key ${cfg.manufacturer-server.device-ca-key} --owner-cert ${cfg.manufacturer-server.owner-cert}'';
+          };
+          go-fdo-server-manufacturer-after-start-config = {
+            wantedBy = [ "go-fdo-server-manufacturer.service" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = mkScript ''
+                until ${lib.getExe pkgs.curl} -fsS http://localhost:8038/health; do
+                  ${pkgs.coreutils}/bin/sleep 1
+                done
+                ${lib.getExe pkgs.curl} -X POST 'http://localhost:8038/api/v1/rvinfo' -H 'Content-Type: text/plain' -d '[{"dns":"${cfg.manufacturer-server.rendezvous-server.dns}","device_port":"${builtins.toString cfg.manufacturer-server.rendezvous-server.port}","owner_port":"${builtins.toString cfg.manufacturer-server.rendezvous-server.port}","protocol":"${cfg.manufacturer-server.rendezvous-server.protocol}"}]'
+              '';
+            };
+          };
         };
         networking.firewall.allowedTCPPorts = [ 8038 ];
       };
