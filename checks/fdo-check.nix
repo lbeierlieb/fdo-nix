@@ -79,6 +79,8 @@ pkgs.testers.runNixOSTest {
       };
     };
     client = {
+      virtualisation.tpm.enable = true;
+
       imports = [
         (import ./../module/fdo-module.nix)
         (debug_ssh_access 2003)
@@ -113,10 +115,10 @@ pkgs.testers.runNixOSTest {
 
     # boot device at the manufacturer--creates device identity (and OV at the manufacturer server)
     client.start()
-    # confirm by seeing the credential file
-    client.wait_until_succeeds("test -f /var/cred.bin")
+    # confirm by seeing the credential
+    client.wait_until_succeeds("go-fdo-client print --tpm /dev/tpm0")
     # extract GUID; needed to retrieve OV later
-    guid = client.succeed("go-fdo-client print --blob /var/cred.bin | grep -oE '[0-9a-fA-F]{32}' | head -n1").strip()
+    guid = client.succeed("go-fdo-client print --tpm /dev/tpm0 | grep -oE '[0-9a-fA-F]{32}' | head -n1").strip()
     # turn off client (and ship to customer)
     client.shutdown()
 

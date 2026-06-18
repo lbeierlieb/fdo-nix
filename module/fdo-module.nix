@@ -177,12 +177,12 @@ in
           serviceConfig = {
             Type = "oneshot";
             ExecStart = mkScript ''
-              if [ -f ${cfg.client.credential-path} ]; then
+              if ${go-fdo-client-exe} print --tpm /dev/tpm0; then
                 # credential exists, try onboarding (no-op if already onboarded)
-                ${go-fdo-client-exe} onboard --key ec256 --kex ECDH256 --debug --blob ${cfg.client.credential-path}
+                ${go-fdo-client-exe} onboard --key ec256 --kex ECDH256 --debug --tpm /dev/tpm0
               else
                 # initialization boot at manufacturer
-                ${go-fdo-client-exe} device-init '${cfg.client.manufacturer-server.protocol}://${cfg.client.manufacturer-server.dns}:${builtins.toString cfg.client.manufacturer-server.port}' --device-info gotest --key ec256 --debug --blob ${cfg.client.credential-path}
+                ${go-fdo-client-exe} device-init '${cfg.client.manufacturer-server.protocol}://${cfg.client.manufacturer-server.dns}:${builtins.toString cfg.client.manufacturer-server.port}' --device-info gotest --key ec256 --debug --tpm /dev/tpm0
               fi
             '';
           };
